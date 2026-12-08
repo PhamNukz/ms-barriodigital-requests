@@ -52,7 +52,7 @@ public class TramiteEventRelay {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void alCrear(TramiteCreadoEvent evt) {
         Tramite t = evt.tramite();
-        publicarSinRomper("tramite creado " + t.getId(), () -> {
+        publicarSinRomper(evt.usuario(), "tramite creado " + t.getId(), () -> {
             String nota = t.getCreadoPor() != null
                     ? "Ingresado por " + t.getCreadoPor() + " a nombre de " + t.getVecinoUsername()
                     : null;
@@ -65,7 +65,7 @@ public class TramiteEventRelay {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void alCambiarEstado(TramiteEstadoCambiadoEvent evt) {
         Tramite t = evt.tramite();
-        publicarSinRomper("tramite " + t.getId() + " -> " + t.getEstado(), () -> {
+        publicarSinRomper(evt.usuario(), "tramite " + t.getId() + " -> " + t.getEstado(), () -> {
             events.publicar(t, evt.estadoAnterior().name(), evt.usuario(), evt.nota());
 
             switch (t.getEstado()) {
@@ -92,7 +92,7 @@ public class TramiteEventRelay {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void alRegistrarAccion(TramiteAccionEvent evt) {
         Tramite t = evt.tramite();
-        publicarSinRomper(evt.accion() + " en tramite " + t.getId(), () -> {
+        publicarSinRomper(evt.usuario(), evt.accion() + " en tramite " + t.getId(), () -> {
             events.auditar(t, evt.usuario(), evt.accion(), evt.detalle(), evt.nota());
             if (evt.correo() != null) notifications.notificarEmail(t, evt.correo(), null);
         });
@@ -101,15 +101,18 @@ public class TramiteEventRelay {
     @Async("eventRelayExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void alCambiarReglas(ReglasCambiadasEvent evt) {
-        publicarSinRomper("cambio de reglas", () -> events.auditarReglas(evt.usuario(), evt.cambios()));
+        publicarSinRomper(evt.usuario(), "cambio de reglas", () -> events.auditarReglas(evt.usuario(), evt.cambios()));
     }
 
-    private void publicarSinRomper(String contexto, Runnable publicacion) {
+    private void publicarSinRomper(String usuario, String contexto, Runnable publicacion) {
         try {
+            NotificationPublisher.ORIGEN.set(usuario);
             publicacion.run();
         } catch (RuntimeException e) {
             log.error("No se pudo publicar el evento ({}): la BD ya commiteo, "
                     + "el evento se pierde. Revisar RabbitMQ/Kafka.", contexto, e);
+        } finally {
+            NotificationPublisher.ORIGEN.remove();
         }
     }
 }
