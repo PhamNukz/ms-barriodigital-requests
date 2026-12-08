@@ -80,7 +80,7 @@ public class TramiteController {
     @PreAuthorize("hasRole('Admin')")
     public ReglasDto cambiarReglas(@Valid @RequestBody ReglasDto r, @AuthenticationPrincipal Jwt jwt) {
         return ReglasDto.from(service.cambiarReglas(r.mostrarNombreFuncionario(), r.mostrarRechazados(),
-                r.mesesHistorial(), r.diasPapelera(), r.alVencer(), r.auditorRestaura(),
+                r.mesesHistorial(), r.diasPapelera(), r.alVencer(), r.auditorRestaura(), r.paginasOcultas(),
                 jwt.getClaimAsString("preferred_username")));
     }
 

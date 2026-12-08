@@ -91,11 +91,14 @@ public final class TramiteDtos {
     /** Reglas completas (GET y PUT /requests/reglas). Las opciones las valida ReglaVisibilidad (400). */
     public record ReglasDto(@NotNull Boolean mostrarNombreFuncionario, @NotNull Boolean mostrarRechazados,
                             @NotNull Integer mesesHistorial, @NotNull Integer diasPapelera,
-                            @NotNull ReglaVisibilidad.AlVencer alVencer, @NotNull Boolean auditorRestaura) {
+                            @NotNull ReglaVisibilidad.AlVencer alVencer, @NotNull Boolean auditorRestaura,
+                            // Opcional en el PUT: sin ella no cambia.
+                            List<String> paginasOcultas) {
 
         public static ReglasDto from(ReglaVisibilidad r) {
             return new ReglasDto(r.isMostrarNombreFuncionario(), r.isMostrarRechazados(), r.getMesesHistorial(),
-                    r.getDiasPapelera(), r.getAlVencer(), r.isAuditorRestaura());
+                    r.getDiasPapelera(), r.getAlVencer(), r.isAuditorRestaura(),
+                    r.getPaginasOcultas());
         }
     }
 

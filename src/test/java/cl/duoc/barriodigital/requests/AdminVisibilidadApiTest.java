@@ -284,6 +284,23 @@ class AdminVisibilidadApiTest {
     }
 
     @Test
+    void el_admin_oculta_paginas_a_un_rol_pero_no_a_si_mismo() throws Exception {
+        String base = REGLAS_POR_DEFECTO.substring(0, REGLAS_POR_DEFECTO.length() - 1);
+        mvc.perform(put("/requests/reglas").contentType("application/json").with(ADM)
+                        .content(base + ",\"paginasOcultas\":[\"Funcionario:catalog\",\"Auditor:audit\"]}"))
+                .andExpect(status().isOk());
+        // Un PUT sin la lista (cliente anterior) no la borra.
+        mvc.perform(put("/requests/reglas").contentType("application/json").content(REGLAS_POR_DEFECTO).with(ADM))
+                .andExpect(status().isOk());
+        mvc.perform(get("/requests/reglas").with(FUN))
+                .andExpect(jsonPath("$.paginasOcultas[0]").value("Auditor:audit"))
+                .andExpect(jsonPath("$.paginasOcultas[1]").value("Funcionario:catalog"));
+        mvc.perform(put("/requests/reglas").contentType("application/json").with(ADM)
+                        .content(base + ",\"paginasOcultas\":[\"Admin:reglas\"]}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void reglas_fuera_de_las_opciones_400_y_cambios_auditados() throws Exception {
         mvc.perform(get("/requests/reglas").with(VEC)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.mesesHistorial").value(12))
