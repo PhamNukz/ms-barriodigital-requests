@@ -19,6 +19,11 @@ public class Tramite {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Bloqueo optimista (V8). */
+    @Version
+    @Column(nullable = false)
+    private int version;
+
     @Column(name = "tipo_id", nullable = false)
     private Long tipoId;
 

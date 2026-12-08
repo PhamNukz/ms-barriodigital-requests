@@ -34,6 +34,28 @@ class MigracionesTest {
     TramiteRepository repo;
     @Autowired
     TestEntityManager em;
+    @Autowired
+    CandadoCupoRepository candado;
+
+    @Test
+    void v8_deja_la_fila_del_candado_de_cupo() {
+        org.junit.jupiter.api.Assertions.assertTrue(candado.tomar().isPresent());
+    }
+
+    @Test
+    void v8_un_cambio_sobre_una_copia_vieja_no_pisa_al_otro() {
+        Long id = repo.saveAndFlush(new Tramite(1L, "vecino1@duocuc.cl", "Bache", "Calle Falsa 123")).getId();
+        em.clear();
+        Tramite viejo = repo.findById(id).orElseThrow();
+        em.detach(viejo);
+        repo.findById(id).orElseThrow().enviarAPapelera("admin@duocuc.cl", java.time.Instant.now());
+        repo.flush();
+        em.clear();
+
+        viejo.cambiarEstado(cl.duoc.barriodigital.requests.domain.EstadoTramite.ADMITIDO, "func@duocuc.cl");
+        org.junit.jupiter.api.Assertions.assertThrows(
+                org.springframework.dao.OptimisticLockingFailureException.class, () -> repo.saveAndFlush(viejo));
+    }
 
     @Test
     void v4_guarda_el_punto_del_mapa_y_la_referencia() {

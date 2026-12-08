@@ -8,6 +8,7 @@ import cl.duoc.barriodigital.requests.domain.Tramite;
 import cl.duoc.barriodigital.requests.domain.TramiteHito;
 import cl.duoc.barriodigital.requests.domain.Visita;
 import cl.duoc.barriodigital.requests.kafka.AuditEntry;
+import cl.duoc.barriodigital.requests.repo.CandadoCupoRepository;
 import cl.duoc.barriodigital.requests.repo.ReglaVisibilidadRepository;
 import cl.duoc.barriodigital.requests.repo.TramiteHitoRepository;
 import cl.duoc.barriodigital.requests.repo.TramiteRepository;
@@ -51,18 +52,21 @@ public class TramiteService {
     private final TramiteRepository repo;
     private final TramiteHitoRepository hitos;
     private final ReglaVisibilidadRepository reglasRepo;
+    private final CandadoCupoRepository candado;
     private final CatalogClient catalogClient;
     private final ApplicationEventPublisher events;
     /** Zona con la que se define "hoy" para el cupo diario (dia civil local, no UTC). */
     private final ZoneId zona;
 
     public TramiteService(TramiteRepository repo, TramiteHitoRepository hitos, ReglaVisibilidadRepository reglasRepo,
+                          CandadoCupoRepository candado,
                           CatalogClient catalogClient,
                           ApplicationEventPublisher events,
                           @Value("${barriodigital.zona-horaria:America/Santiago}") String zonaHoraria) {
         this.repo = repo;
         this.hitos = hitos;
         this.reglasRepo = reglasRepo;
+        this.candado = candado;
         this.catalogClient = catalogClient;
         this.events = events;
         this.zona = ZoneId.of(zonaHoraria);
@@ -360,10 +364,12 @@ public class TramiteService {
     @Transactional
     public ReglaVisibilidad cambiarReglas(boolean mostrarNombreFuncionario, boolean mostrarRechazados,
                                           int mesesHistorial, int diasPapelera, ReglaVisibilidad.AlVencer alVencer,
-                                          boolean auditorRestaura, String usuario) {
+                                          boolean auditorRestaura, List<String> paginasOcultas, String usuario) {
         ReglaVisibilidad r = reglas();
         String cambios = r.cambiar(mostrarNombreFuncionario, mostrarRechazados, mesesHistorial, diasPapelera,
                 alVencer, auditorRestaura);
+        String paginas = r.ocultarPaginas(paginasOcultas);
+        if (!paginas.isEmpty()) cambios = cambios.isEmpty() ? paginas : cambios + ", " + paginas;
         r = reglasRepo.save(r);
         if (!cambios.isEmpty()) events.publishEvent(new ReglasCambiadasEvent(usuario, cambios));
         return r;
@@ -467,6 +473,7 @@ public class TramiteService {
 
     private void verificarCupoDisponible(Long tipoId, String bearer) {
         CatalogClient.TipoTramiteView tipo = catalogClient.obtenerTipo(tipoId, bearer);
+        candado.tomar(); // antes de contar: dos admisiones a la vez no pueden ver el mismo cupo libre
         if (admitidosHoy(tipoId) >= tipo.cupoDiario()) {
             throw new CupoExcedidoException(
                     "Cupo diario agotado para " + tipo.nombre() + " (" + tipo.cupoDiario() + "/dia)");

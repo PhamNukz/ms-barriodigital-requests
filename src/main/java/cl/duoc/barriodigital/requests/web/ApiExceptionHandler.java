@@ -30,8 +30,8 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * Dos usuarios cambiaron lo mismo a la vez: el vecino respondio la visita mientras la
-     * reprogramaban (version de Visita), o un doble clic choco con un UNIQUE (contacto, visita).
+     * Dos usuarios cambiaron lo mismo a la vez (version de Tramite o de Visita: el vecino
+     * respondio la visita mientras la reprogramaban), o un doble clic choco con un UNIQUE (contacto, visita).
      */
     @ExceptionHandler({OptimisticLockingFailureException.class, DataIntegrityViolationException.class})
     ProblemDetail cambioSimultaneo(RuntimeException ex) {

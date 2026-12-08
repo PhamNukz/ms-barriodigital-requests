@@ -5,6 +5,8 @@ import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /** Reglas de visibilidad que fija el Admin. Una sola fila (id = 1); sin fila valen los valores por defecto. */
 @Entity
@@ -16,6 +18,10 @@ public class ReglaVisibilidad {
     static final Set<Integer> DIAS_PAPELERA = Set.of(30, 90, 180);
 
     public enum AlVencer { ANONIMIZAR, BORRAR }
+
+    /** "Rol:pagina". Admin no figura a proposito: no puede quedarse sin entrar a corregirlo. */
+    private static final Pattern PAGINA_DE_ROL =
+            Pattern.compile("(Vecino|Funcionario|Auditor):(requests|tablero|reglas|catalog|audit)");
 
     @Id
     private Long id = ID;
@@ -40,6 +46,10 @@ public class ReglaVisibilidad {
 
     @Column(name = "auditor_restaura", nullable = false)
     private boolean auditorRestaura = false;
+
+    /** Solo decide que muestra el frontend; los permisos de la API no cambian. */
+    @Column(name = "paginas_ocultas", length = 500)
+    private String paginasOcultas;
 
     /**
      * Reemplaza todas las reglas. Un valor fuera de las opciones lanza IllegalArgumentException (400).
@@ -67,6 +77,23 @@ public class ReglaVisibilidad {
         this.alVencer = alVencer;
         this.auditorRestaura = auditorRestaura;
         return String.join(", ", cambios);
+    }
+
+    /** @return lo que cambio, para la auditoria; vacio si nada o si no vino la lista (null). */
+    public String ocultarPaginas(List<String> paginas) {
+        if (paginas == null) return "";
+        if (!paginas.stream().allMatch(p -> p != null && PAGINA_DE_ROL.matcher(p).matches())) {
+            throw new IllegalArgumentException("paginasOcultas debe ser Rol:pagina (el Admin no se puede restringir)");
+        }
+        String nuevas = paginas.stream().distinct().sorted().collect(Collectors.joining(","));
+        String antes = String.join(",", getPaginasOcultas());
+        if (nuevas.equals(antes)) return "";
+        this.paginasOcultas = nuevas.isEmpty() ? null : nuevas;
+        return "paginasOcultas [" + antes + "] -> [" + nuevas + "]";
+    }
+
+    public List<String> getPaginasOcultas() {
+        return paginasOcultas == null || paginasOcultas.isEmpty() ? List.of() : List.of(paginasOcultas.split(","));
     }
 
     private static void anotar(List<String> cambios, String campo, Object antes, Object despues) {
