@@ -33,6 +33,9 @@ public class NotificationPublisher {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationPublisher.class);
 
+    /** Quien hizo la accion que genera el comando; lo fija el relay en su hilo. Solo para el registro. */
+    public static final ThreadLocal<String> ORIGEN = new ThreadLocal<>();
+
     private final RabbitTemplate rabbit;
     private final RabbitProperties props;
 
@@ -121,6 +124,10 @@ public class NotificationPublisher {
 
     private void publicar(String exchange, String tipo, String routingKey, Map<String, Object> data) {
         String tramiteId = String.valueOf(data.get("tramiteId"));
+        if (ORIGEN.get() != null) {
+            data = new LinkedHashMap<>(data);
+            data.put("origen", ORIGEN.get());
+        }
         var envelope = new CommandEnvelope(
                 tipo, UUID.randomUUID().toString(), Instant.now(),
                 UUID.randomUUID().toString(), tramiteId, data);
